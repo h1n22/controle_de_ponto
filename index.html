@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Ponto Profissional</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+body {
+  background: #e5e7eb;
+  margin: 0;
+  padding: 20px;
+}
+
+header {
+  background: linear-gradient(90deg, #1e3a8a, #2563eb);
+  color: white;
+  padding: 25px;
+  text-align: center;
+  border-radius: 12px;
+}
+
+main {
+  max-width: 1000px;
+  margin: 20px auto;
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+}
+
+h2 {
+  margin-top: 0;
+  color: #1e3a8a;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+input {
+  flex: 1;
+  padding: 14px;
+  font-size: 16px;
+}
+
+button {
+  padding: 14px 18px;
+  font-size: 15px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-entrada {
+  background: #16a34a;
+  color: white;
+}
+
+.btn-saida {
+  background: #dc2626;
+  color: white;
+}
+
+.info {
+  background: #f1f5f9;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  font-size: 15px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+
+th, td {
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: center;
+}
+
+th {
+  background: #f8fafc;
+}
+
+.valor {
+  font-weight: bold;
+  color: #16a34a;
+}
+
+.delete {
+  background: #dc2626;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .form {
+    flex-direction: column;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🕒 Controle de Ponto Profissional</h1>
+  <p>Diária fixa de <strong>R$ 170,00</strong></p>
+</header>
+
+<main>
+
+  <div class="info">
+    ⏱ Jornada padrão: <strong>8 horas</strong><br>
+    💰 Valor da diária: <strong>R$ 170,00</strong><br>
+    📊 Valor por hora: <strong>R$ 21,25</strong>
+  </div>
+
+  <h2>Registrar Ponto</h2>
+
+  <div class="form">
+    <input type="text" id="nome" placeholder="Nome do funcionário">
+    <button class="btn-entrada" onclick="registrarEntrada()">Registrar Entrada</button>
+    <button class="btn-saida" onclick="registrarSaida()">Registrar Saída</button>
+  </div>
+
+  <h2>Registros do Dia</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>Entrada</th>
+        <th>Saída</th>
+        <th>Horas</th>
+        <th>Valor do Dia</th>
+        <th>Ação</th>
+      </tr>
+    </thead>
+    <tbody id="lista"></tbody>
+  </table>
+
+</main>
+
+<script>
+// 🔴 TROQUE PARA SEU NÚMERO (DDI + DDD)
+const NUMERO_ADMIN = "5511976956513";
+
+// CONFIGURAÇÕES
+const DIARIA = 170;
+const JORNADA_HORAS = 8;
+const VALOR_HORA = DIARIA / JORNADA_HORAS;
+
+let registros = JSON.parse(localStorage.getItem("ponto_profissional")) || [];
+
+function salvar() {
+  localStorage.setItem("ponto_profissional", JSON.stringify(registros));
+}
+
+function horaAtual() {
+  return new Date().toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function enviarWhats(nome, tipo, horas = "", valor = "") {
+  let msg = `📌 ${tipo}\n👤 Nome: ${nome}\n⏰ Hora: ${horaAtual()}`;
+
+  if (horas) {
+    msg += `\n🕒 Horas: ${horas}\n💰 Valor: R$ ${valor}`;
+  }
+
+  const url = `https://wa.me/${NUMERO_ADMIN}?text=${encodeURIComponent(msg)}`;
+  window.open(url, "_blank");
+}
+
+function registrarEntrada() {
+  const nome = document.getElementById("nome").value.trim();
+  if (!nome) {
+    alert("Digite o nome");
+    return;
+  }
+
+  registros.push({
+    nome,
+    entrada: horaAtual(),
+    saida: "",
+    horas: "",
+    valor: ""
+  });
+
+  salvar();
+  atualizar();
+  enviarWhats(nome, "Entrada registrada");
+  document.getElementById("nome").value = "";
+}
+
+function registrarSaida() {
+  const nome = document.getElementById("nome").value.trim();
+  if (!nome) {
+    alert("Digite o nome");
+    return;
+  }
+
+  const registro = registros.find(r => r.nome === nome && r.saida === "");
+  if (!registro) {
+    alert("Entrada não encontrada");
+    return;
+  }
+
+  registro.saida = horaAtual();
+
+  const minutos = calcularMinutos(registro.entrada, registro.saida);
+  const horasTrab = (minutos / 60).toFixed(2);
+  const valorDia = (horasTrab * VALOR_HORA).toFixed(2);
+
+  registro.horas = horasTrab + "h";
+  registro.valor = valorDia;
+
+  salvar();
+  atualizar();
+  enviarWhats(nome, "Saída registrada", registro.horas, valorDia);
+  document.getElementById("nome").value = "";
+}
+
+function calcularMinutos(inicio, fim) {
+  const [h1, m1] = inicio.split(":");
+  const [h2, m2] = fim.split(":");
+
+  return (parseInt(h2) * 60 + parseInt(m2)) -
+         (parseInt(h1) * 60 + parseInt(m1));
+}
+
+function deletar(index) {
+  if (confirm("Deseja apagar este registro?")) {
+    registros.splice(index, 1);
+    salvar();
+    atualizar();
+  }
+}
+
+function atualizar() {
+  const lista = document.getElementById("lista");
+  lista.innerHTML = "";
+
+  registros.forEach((r, i) => {
+    lista.innerHTML += `
+      <tr>
+        <td>${r.nome}</td>
+        <td>${r.entrada}</td>
+        <td>${r.saida || "-"}</td>
+        <td>${r.horas || "-"}</td>
+        <td class="valor">${r.valor ? "R$ " + r.valor : "-"}</td>
+        <td><span class="delete" onclick="deletar(${i})">🗑️</span></td>
+      </tr>
+    `;
+  });
+}
+
+atualizar();
+</script>
+
+</body>
+</html>
